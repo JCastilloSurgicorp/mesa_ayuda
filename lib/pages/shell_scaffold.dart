@@ -50,6 +50,13 @@ class _ShellScaffoldState extends State<ShellScaffold> {
         ),
       if (canSeeProyectos)
         const _NavItem(
+          'Seguimiento',
+          Icons.view_timeline_outlined,
+          Icons.view_timeline_rounded,
+          '/seguimiento',
+        ),
+      if (canSeeProyectos)
+        const _NavItem(
           'Reportes',
           Icons.insights_outlined,
           Icons.insights_rounded,

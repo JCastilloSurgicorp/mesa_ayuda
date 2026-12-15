@@ -405,6 +405,13 @@ class Tarea {
   final DateTime? fechaCreacion;
   final DateTime? fechaActualizacion;
 
+  /// Planificación (vista Seguimiento). Solo fecha, sin hora.
+  final DateTime? fechaInicio;
+  final DateTime? fechaFin;
+
+  /// 0-100. Una tarea "hecho" cuenta siempre como 100.
+  final int avance;
+
   const Tarea({
     required this.id,
     required this.titulo,
@@ -416,7 +423,43 @@ class Tarea {
     this.esperando = const [],
     this.fechaCreacion,
     this.fechaActualizacion,
+    this.fechaInicio,
+    this.fechaFin,
+    this.avance = 0,
   });
+
+  int get avanceEfectivo => estado == 'hecho' ? 100 : avance.clamp(0, 100).toInt();
+
+  bool get bloqueada => esperando.any((e) => !e.cumplido);
+
+  Tarea copyWith({
+    String? titulo,
+    String? descripcion,
+    String? estado,
+    int? asignadoAId,
+    String? asignadoANombre,
+    List<TareaEspera>? esperando,
+    DateTime? fechaActualizacion,
+    DateTime? fechaInicio,
+    DateTime? fechaFin,
+    int? avance,
+  }) {
+    return Tarea(
+      id: id,
+      titulo: titulo ?? this.titulo,
+      descripcion: descripcion ?? this.descripcion,
+      estado: estado ?? this.estado,
+      asignadoAId: asignadoAId ?? this.asignadoAId,
+      asignadoANombre: asignadoANombre ?? this.asignadoANombre,
+      proyectoId: proyectoId,
+      esperando: esperando ?? this.esperando,
+      fechaCreacion: fechaCreacion,
+      fechaActualizacion: fechaActualizacion ?? this.fechaActualizacion,
+      fechaInicio: fechaInicio ?? this.fechaInicio,
+      fechaFin: fechaFin ?? this.fechaFin,
+      avance: avance ?? this.avance,
+    );
+  }
 
   factory Tarea.fromJson(Map<String, dynamic> json) => Tarea(
         id: json['id'] as int,
@@ -433,6 +476,10 @@ class Tarea {
         fechaActualizacion: json['updated_at'] != null
             ? DateTime.tryParse(json['updated_at'] as String)
             : null,
+        // Si el backend todavía no tiene la migración 0012, llegan null / 0.
+        fechaInicio: _parseDateOnly(json['fecha_inicio']),
+        fechaFin: _parseDateOnly(json['fecha_fin']),
+        avance: (json['avance'] as num?)?.toInt() ?? 0,
       );
 
   Map<String, dynamic> toJson() => {
@@ -442,7 +489,18 @@ class Tarea {
         'asignado_a': asignadoAId,
         'proyecto': proyectoId,
         'esperando': esperando.map((e) => e.toJson()).toList(),
+        'fecha_inicio': fechaIsoOrNull(fechaInicio),
+        'fecha_fin': fechaIsoOrNull(fechaFin),
+        'avance': avance,
       };
+}
+
+/// `2026-11-18` o null, para campos DateField de Django.
+String? fechaIsoOrNull(DateTime? d) {
+  if (d == null) return null;
+  final m = d.month.toString().padLeft(2, '0');
+  final dd = d.day.toString().padLeft(2, '0');
+  return '${d.year}-$m-$dd';
 }
 
 /// Área de la organización (catálogo para el selector en proyectos).

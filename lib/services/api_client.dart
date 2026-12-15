@@ -917,6 +917,32 @@ class ApiClient {
     return items;
   }
 
+  /// Todo el historial de un tipo (p. ej. `tarea`) en una sola consulta
+  /// paginada, para no pedir uno por uno en la vista Seguimiento.
+  Future<List<HistorialEstado>> fetchHistorialPorTipo(String tipo) async {
+    if (ApiConfig.useMock) {
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      return _mock.listHistorialPorTipo(tipo);
+    }
+    final rows = await _getAllPages(
+      ApiConfig.historialPath,
+      query: {'tipo': tipo, 'format': 'json'},
+    );
+    final items = rows.map(HistorialEstado.fromJson).toList()
+      ..sort((a, b) => a.fecha.compareTo(b.fecha));
+    return items;
+  }
+
+  /// Igual que [fetchProyectos] pero recorriendo todas las páginas.
+  Future<List<Proyecto>> fetchProyectosTodos() async {
+    if (ApiConfig.useMock) return fetchProyectos();
+    final rows = await _getAllPages(
+      ApiConfig.proyectosPath,
+      query: {'format': 'json'},
+    );
+    return rows.map(Proyecto.fromJson).toList();
+  }
+
   // ── Tareas ────────────────────────────────────────────────────────────
 
   Future<List<Tarea>> fetchTareas({int? proyectoId}) async {

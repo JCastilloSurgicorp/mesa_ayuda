@@ -6,6 +6,7 @@ import 'pages/login_page.dart';
 import 'pages/perfil_page.dart';
 import 'pages/productividad_page.dart';
 import 'pages/proyectos_pages.dart';
+import 'pages/seguimiento_page.dart';
 import 'pages/shell_scaffold.dart';
 import 'pages/tareas_page.dart';
 import 'pages/tickets_pages.dart';
@@ -31,6 +32,9 @@ GoRouter createRouter(AuthProvider auth) {
         return '/tickets';
       }
       if (loggedIn && !canSeeProyectos && loc.startsWith('/reportes')) {
+        return '/tickets';
+      }
+      if (loggedIn && !canSeeProyectos && loc.startsWith('/seguimiento')) {
         return '/tickets';
       }
       return null;
@@ -86,6 +90,10 @@ GoRouter createRouter(AuthProvider auth) {
               id: int.parse(state.pathParameters['id']!),
               initialTab: state.uri.queryParameters['tab'],
             ),
+          ),
+          GoRoute(
+            path: '/seguimiento',
+            builder: (_, __) => const SeguimientoPage(),
           ),
           GoRoute(
             path: '/reportes',

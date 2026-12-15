@@ -3,8 +3,31 @@ import 'package:flutter/material.dart';
 import '../../models/models.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_typography.dart';
+import '../../utils/date_format.dart';
 import 'app_avatar.dart';
 import 'app_text_field.dart';
+import 'date_field.dart';
+
+/// Planificación de una tarea (fechas + % avance) para la vista Seguimiento.
+class TareaPlan {
+  const TareaPlan({this.fechaInicio, this.fechaFin, this.avance = 0});
+
+  factory TareaPlan.of(Tarea t) => TareaPlan(
+        fechaInicio: t.fechaInicio,
+        fechaFin: t.fechaFin,
+        avance: t.avance,
+      );
+
+  final DateTime? fechaInicio;
+  final DateTime? fechaFin;
+  final int avance;
+
+  Map<String, dynamic> toJson() => {
+        'fecha_inicio': fechaIsoOrNull(fechaInicio),
+        'fecha_fin': fechaIsoOrNull(fechaFin),
+        'avance': avance,
+      };
+}
 
 /// Definición de una columna del tablero Kanban.
 class _ColumnDef {
@@ -42,6 +65,7 @@ class KanbanBoard extends StatefulWidget {
     String estado,
     int? asignadoAId,
     List<TareaEspera> esperando,
+    TareaPlan plan,
   )
   onCreate;
 
@@ -54,6 +78,7 @@ class KanbanBoard extends StatefulWidget {
     required String descripcion,
     required int? asignadoAId,
     required List<TareaEspera> esperando,
+    required TareaPlan plan,
   })
   onUpdate;
   final List<AssignableUser> usuarios;
@@ -254,6 +279,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
       descripcion: tarea.descripcion,
       asignadoAId: tarea.asignadoAId,
       esperando: next,
+      plan: TareaPlan.of(tarea),
     );
   }
 
@@ -262,6 +288,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
     final descCtrl = TextEditingController(text: tarea.descripcion);
     int? selectedUserId = tarea.asignadoAId;
     var esperando = List<TareaEspera>.from(tarea.esperando);
+    var plan = TareaPlan.of(tarea);
     final usuarios = _usuariosForDropdown(
       selectedUserId,
       tarea.asignadoANombre,
@@ -312,6 +339,12 @@ class _KanbanBoardState extends State<KanbanBoard> {
                     onChanged: (v) => setStateDialog(() => selectedUserId = v),
                   ),
                   const SizedBox(height: 16),
+                  _PlanFields(
+                    value: plan,
+                    mostrarAvance: tarea.estado != 'hecho',
+                    onChanged: (next) => setStateDialog(() => plan = next),
+                  ),
+                  const SizedBox(height: 16),
                   _EsperandoField(
                     usuarios: usuarios,
                     value: esperando,
@@ -330,6 +363,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
               onPressed: () {
                 final titulo = titleCtrl.text.trim();
                 if (titulo.isEmpty) return;
+                if (!_planValido(ctx2, plan)) return;
                 Navigator.of(ctx).pop();
                 widget.onUpdate(
                   tarea,
@@ -337,6 +371,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
                   descripcion: descCtrl.text.trim(),
                   asignadoAId: selectedUserId,
                   esperando: esperando,
+                  plan: plan,
                 );
               },
               child: const Text('Guardar'),
@@ -348,6 +383,20 @@ class _KanbanBoardState extends State<KanbanBoard> {
 
     titleCtrl.dispose();
     descCtrl.dispose();
+  }
+
+  bool _planValido(BuildContext ctx, TareaPlan plan) {
+    final ini = plan.fechaInicio;
+    final fin = plan.fechaFin;
+    if (ini != null && fin != null && ini.isAfter(fin)) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(
+          content: Text('La fecha de inicio no puede ser posterior a la fecha fin.'),
+        ),
+      );
+      return false;
+    }
+    return true;
   }
 
   List<AssignableUser> _usuariosForDropdown(
@@ -376,6 +425,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
     final descCtrl = TextEditingController();
     int? selectedUserId;
     var esperando = <TareaEspera>[];
+    var plan = const TareaPlan();
     final usuarios = _usuariosForDropdown(null, null);
 
     await showDialog<void>(
@@ -429,6 +479,12 @@ class _KanbanBoardState extends State<KanbanBoard> {
                     ),
                   ],
                   const SizedBox(height: 16),
+                  _PlanFields(
+                    value: plan,
+                    mostrarAvance: estado != 'hecho',
+                    onChanged: (next) => setStateDialog(() => plan = next),
+                  ),
+                  const SizedBox(height: 16),
                   _EsperandoField(
                     usuarios: usuarios,
                     value: esperando,
@@ -447,6 +503,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
               onPressed: () {
                 final titulo = titleCtrl.text.trim();
                 if (titulo.isEmpty) return;
+                if (!_planValido(ctx2, plan)) return;
                 final descripcion = descCtrl.text.trim();
                 Navigator.of(ctx).pop();
                 widget.onCreate(
@@ -455,6 +512,7 @@ class _KanbanBoardState extends State<KanbanBoard> {
                   estado,
                   selectedUserId,
                   esperando,
+                  plan,
                 );
               },
               child: const Text('Crear'),
@@ -615,6 +673,10 @@ class _TareaCardContent extends StatelessWidget {
                               ),
                           ],
                         ),
+                        if (tarea.fechaFin != null) ...[
+                          const SizedBox(height: 8),
+                          _VenceChip(tarea: tarea),
+                        ],
                         if (esperando.isNotEmpty) ...[
                           const SizedBox(height: 10),
                           Builder(
@@ -696,6 +758,153 @@ class _TareaCardContent extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// "Vence 22 nov · 40 %" en la tarjeta; rojo si ya pasó la fecha y no está hecha.
+class _VenceChip extends StatelessWidget {
+  const _VenceChip({required this.tarea});
+
+  final Tarea tarea;
+
+  @override
+  Widget build(BuildContext context) {
+    final fin = tarea.fechaFin!;
+    final now = DateTime.now();
+    final hoy = DateTime(now.year, now.month, now.day);
+    final dias = fin.difference(hoy).inDays;
+    final hecha = tarea.estado == 'hecho';
+
+    final Color color;
+    final String texto;
+    if (hecha) {
+      color = AppColors.success;
+      texto = 'Plan: ${formatDateDayMonth(fin)}';
+    } else if (dias < 0) {
+      color = AppColors.danger;
+      texto = 'Venció ${formatDateDayMonth(fin)} · ${-dias} d atraso';
+    } else if (dias <= 7) {
+      color = AppColors.warning;
+      texto = dias == 0 ? 'Vence hoy' : 'Vence ${formatDateDayMonth(fin)} · en $dias d';
+    } else {
+      color = AppColors.slate500;
+      texto = 'Vence ${formatDateDayMonth(fin)}';
+    }
+
+    return Row(
+      children: [
+        Icon(Icons.event_outlined, size: 13, color: color),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ),
+        if (!hecha && tarea.avance > 0)
+          Text(
+            '${tarea.avance} %',
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: AppColors.slate500,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Inicio / fin planificados + slider de avance, dentro de los diálogos.
+class _PlanFields extends StatelessWidget {
+  const _PlanFields({
+    required this.value,
+    required this.onChanged,
+    this.mostrarAvance = true,
+  });
+
+  final TareaPlan value;
+  final ValueChanged<TareaPlan> onChanged;
+  final bool mostrarAvance;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: DateField(
+                label: 'Inicio planificado',
+                value: value.fechaInicio,
+                onChanged: (d) => onChanged(
+                  TareaPlan(
+                    fechaInicio: d,
+                    fechaFin: value.fechaFin,
+                    avance: value.avance,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DateField(
+                label: 'Fin planificado',
+                value: value.fechaFin,
+                onChanged: (d) => onChanged(
+                  TareaPlan(
+                    fechaInicio: value.fechaInicio,
+                    fechaFin: d,
+                    avance: value.avance,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (mostrarAvance) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Text('Avance', style: AppTypography.textTheme.labelMedium),
+              Expanded(
+                child: Slider(
+                  value: value.avance.clamp(0, 100).toDouble(),
+                  min: 0,
+                  max: 100,
+                  divisions: 20,
+                  label: '${value.avance} %',
+                  activeColor: AppColors.brand600,
+                  onChanged: (v) => onChanged(
+                    TareaPlan(
+                      fechaInicio: value.fechaInicio,
+                      fechaFin: value.fechaFin,
+                      avance: v.round(),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 44,
+                child: Text(
+                  '${value.avance} %',
+                  textAlign: TextAlign.right,
+                  style: AppTypography.textTheme.labelMedium,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

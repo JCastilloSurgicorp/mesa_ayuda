@@ -1051,16 +1051,8 @@ class _ProyectoDetailPageState extends State<ProyectoDetailPage>
     setState(() {
       final i = _tareas.indexWhere((t) => t.id == tarea.id);
       if (i >= 0) {
-        _tareas[i] = Tarea(
-          id: tarea.id,
-          titulo: tarea.titulo,
-          descripcion: tarea.descripcion,
+        _tareas[i] = tarea.copyWith(
           estado: nuevoEstado,
-          asignadoAId: tarea.asignadoAId,
-          asignadoANombre: tarea.asignadoANombre,
-          proyectoId: tarea.proyectoId,
-          esperando: tarea.esperando,
-          fechaCreacion: tarea.fechaCreacion,
           fechaActualizacion: DateTime.now(),
         );
       }
@@ -1097,6 +1089,7 @@ class _ProyectoDetailPageState extends State<ProyectoDetailPage>
     String estado,
     int? asignadoAId,
     List<TareaEspera> esperando,
+    TareaPlan plan,
   ) async {
     try {
       final tarea = await context.read<AuthProvider>().api.createTarea({
@@ -1106,6 +1099,7 @@ class _ProyectoDetailPageState extends State<ProyectoDetailPage>
         'proyecto': widget.id,
         if (asignadoAId != null) 'asignado_a': asignadoAId,
         'esperando': esperando.map((e) => e.toJson()).toList(),
+        ...plan.toJson(),
       });
       if (mounted) setState(() => _tareas.add(tarea));
     } catch (e) {
@@ -1138,6 +1132,7 @@ class _ProyectoDetailPageState extends State<ProyectoDetailPage>
     required String descripcion,
     required int? asignadoAId,
     required List<TareaEspera> esperando,
+    required TareaPlan plan,
   }) async {
     try {
       final updated = await context.read<AuthProvider>().api.updateTarea(
@@ -1147,6 +1142,7 @@ class _ProyectoDetailPageState extends State<ProyectoDetailPage>
           'descripcion': descripcion,
           'asignado_a': asignadoAId,
           'esperando': esperando.map((e) => e.toJson()).toList(),
+          ...plan.toJson(),
         },
       );
       if (mounted) {

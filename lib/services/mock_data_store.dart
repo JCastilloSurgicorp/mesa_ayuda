@@ -339,6 +339,9 @@ class MockDataStore {
         proyectoId: 1,
         fechaCreacion: now.subtract(const Duration(days: 18)),
         fechaActualizacion: now.subtract(const Duration(days: 12)),
+        fechaInicio: now.subtract(const Duration(days: 20)),
+        fechaFin: now.subtract(const Duration(days: 13)),
+        avance: 100,
       ),
       Tarea(
         id: ++_tareaSeq,
@@ -361,6 +364,9 @@ class MockDataStore {
         ],
         fechaCreacion: now.subtract(const Duration(days: 10)),
         fechaActualizacion: now.subtract(const Duration(days: 2)),
+        fechaInicio: now.subtract(const Duration(days: 10)),
+        fechaFin: now.subtract(const Duration(days: 2)),
+        avance: 60,
       ),
       Tarea(
         id: ++_tareaSeq,
@@ -370,6 +376,9 @@ class MockDataStore {
         proyectoId: 1,
         fechaCreacion: now.subtract(const Duration(days: 5)),
         fechaActualizacion: now.subtract(const Duration(days: 5)),
+        fechaInicio: now.subtract(const Duration(days: 3)),
+        fechaFin: now.add(const Duration(days: 6)),
+        avance: 0,
       ),
       Tarea(
         id: ++_tareaSeq,
@@ -378,6 +387,9 @@ class MockDataStore {
         proyectoId: 1,
         fechaCreacion: now.subtract(const Duration(days: 3)),
         fechaActualizacion: now.subtract(const Duration(days: 3)),
+        fechaInicio: now.add(const Duration(days: 5)),
+        fechaFin: now.add(const Duration(days: 12)),
+        avance: 0,
       ),
     ]);
 
@@ -393,6 +405,9 @@ class MockDataStore {
         proyectoId: 2,
         fechaCreacion: now.subtract(const Duration(days: 6)),
         fechaActualizacion: now.subtract(const Duration(hours: 3)),
+        fechaInicio: now.subtract(const Duration(days: 6)),
+        fechaFin: now.add(const Duration(days: 3)),
+        avance: 40,
       ),
       Tarea(
         id: ++_tareaSeq,
@@ -401,6 +416,8 @@ class MockDataStore {
         proyectoId: 2,
         fechaCreacion: now.subtract(const Duration(days: 4)),
         fechaActualizacion: now.subtract(const Duration(days: 4)),
+        fechaInicio: now.subtract(const Duration(days: 4)),
+        fechaFin: now.subtract(const Duration(days: 1)),
       ),
       Tarea(
         id: ++_tareaSeq,
@@ -409,6 +426,9 @@ class MockDataStore {
         proyectoId: 2,
         fechaCreacion: now.subtract(const Duration(days: 2)),
         fechaActualizacion: now.subtract(const Duration(days: 2)),
+        fechaInicio: now.add(const Duration(days: 8)),
+        fechaFin: now.add(const Duration(days: 15)),
+        avance: 0,
       ),
     ]);
 
@@ -424,6 +444,9 @@ class MockDataStore {
         proyectoId: 3,
         fechaCreacion: now.subtract(const Duration(days: 55)),
         fechaActualizacion: now.subtract(const Duration(days: 30)),
+        fechaInicio: now.subtract(const Duration(days: 55)),
+        fechaFin: now.subtract(const Duration(days: 35)),
+        avance: 100,
       ),
       Tarea(
         id: ++_tareaSeq,
@@ -434,6 +457,9 @@ class MockDataStore {
         proyectoId: 3,
         fechaCreacion: now.subtract(const Duration(days: 40)),
         fechaActualizacion: now.subtract(const Duration(days: 15)),
+        fechaInicio: now.subtract(const Duration(days: 40)),
+        fechaFin: now.subtract(const Duration(days: 20)),
+        avance: 100,
       ),
     ]);
 
@@ -1155,6 +1181,24 @@ class MockDataStore {
     ];
   }
 
+  List<HistorialEstado> listHistorialPorTipo(String tipo) {
+    final items = historial.where((e) => e.tipo == tipo).toList()
+      ..sort((a, b) => a.fecha.compareTo(b.fecha));
+    return [
+      for (var i = 0; i < items.length; i++)
+        HistorialEstado(
+          id: i + 1,
+          tipo: items[i].tipo,
+          refId: items[i].refId,
+          estadoAnterior: items[i].estadoAnterior,
+          estadoNuevo: items[i].estadoNuevo,
+          usuarioId: items[i].usuarioId,
+          usuarioNombre: items[i].usuarioNombre,
+          fecha: items[i].fecha,
+        ),
+    ];
+  }
+
   DateTime? _parseDate(dynamic raw) {
     if (raw == null) return null;
     if (raw is DateTime) return raw;
@@ -1181,6 +1225,9 @@ class MockDataStore {
       esperando: parseEsperando(body['esperando']),
       fechaCreacion: DateTime.now(),
       fechaActualizacion: DateTime.now(),
+      fechaInicio: _parseDate(body['fecha_inicio']),
+      fechaFin: _parseDate(body['fecha_fin']),
+      avance: body['estado'] == 'hecho' ? 100 : ((body['avance'] as num?)?.toInt() ?? 0),
     );
     tareas.add(tarea);
     // Crédito al asignado; si no hay, quien creó la tarea.
@@ -1218,6 +1265,11 @@ class MockDataStore {
       esperando: body.containsKey('esperando') ? parseEsperando(body['esperando']) : cur.esperando,
       fechaCreacion: cur.fechaCreacion,
       fechaActualizacion: DateTime.now(),
+      fechaInicio: body.containsKey('fecha_inicio') ? _parseDate(body['fecha_inicio']) : cur.fechaInicio,
+      fechaFin: body.containsKey('fecha_fin') ? _parseDate(body['fecha_fin']) : cur.fechaFin,
+      avance: newEstado == 'hecho'
+          ? 100
+          : (body.containsKey('avance') ? ((body['avance'] as num?)?.toInt() ?? 0) : cur.avance),
     );
     tareas[i] = updated;
     if (cur.estado != newEstado) {
