@@ -1,11 +1,16 @@
 import 'package:flutter/foundation.dart';
 
 class ApiConfig {
-  /// API raíz en producción (mismo dominio, sin subpath del frontend).
-  static const String apiBaseUrl = String.fromEnvironment(
+  static const String _apiBaseUrlDefine = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://appsurgicorperu.com',
   );
+
+  /// API raíz (sin subpath del frontend).
+  /// `--dart-define=API_BASE_URL=same-origin` usa el dominio desde el que se
+  /// abre la app (p. ej. dev.appsurgicorperu.com vía worker → Vercel), sin CORS.
+  static String get apiBaseUrl =>
+      _apiBaseUrlDefine == 'same-origin' ? Uri.base.origin : _apiBaseUrlDefine;
 
   /// Mock de tickets/proyectos para UI local sin GP_* en el servidor.
   /// - `flutter run` (debug): mock ON por defecto

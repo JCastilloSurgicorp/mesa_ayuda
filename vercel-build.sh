@@ -20,10 +20,15 @@ flutter config --no-analytics --enable-web >/dev/null
 flutter --version
 flutter pub get
 
-# En Vercel la app vive en la raiz del dominio: base-href "/".
+# API_BASE_URL=same-origin: la app llama a la API en el dominio desde el que se abre
+# (dev.appsurgicorperu.com/app_mesaayuda/ via worker), igual que app_vacaciones con apiUrl ''.
 flutter build web --release \
   --base-href / \
   --pwa-strategy=none \
   --no-tree-shake-icons \
   --dart-define=USE_MOCK=false \
-  --dart-define=API_BASE_URL="${API_BASE_URL:-https://appsurgicorperu.com}"
+  --dart-define=API_BASE_URL="${API_BASE_URL:-same-origin}"
+
+# base href relativo: sirve igual en la raiz de Vercel y detras del worker en /app_mesaayuda/.
+sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
+grep -q '<base href="./">' build/web/index.html || { echo "No se pudo ajustar base href"; exit 1; }
