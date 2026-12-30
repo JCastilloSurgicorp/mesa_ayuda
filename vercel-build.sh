@@ -20,14 +20,17 @@ flutter config --no-analytics --enable-web >/dev/null
 flutter --version
 flutter pub get
 
-# API_BASE_URL=same-origin: la app llama a la API en el dominio desde el que se abre
-# (dev.appsurgicorperu.com/app_mesaayuda/ via worker), igual que app_vacaciones con apiUrl ''.
+# Los datos oficiales estan en Supabase: la API es la del droplet, en /cloud del dominio desde el que se abre
+# (appsurgicorperu.com o dev.appsurgicorperu.com, via worker). Se fija aqui para que una variable
+# API_BASE_URL antigua del panel de Vercel no la devuelva al servidor local.
+API_BASE_URL=same-origin/cloud
+
 flutter build web --release \
   --base-href / \
   --pwa-strategy=none \
   --no-tree-shake-icons \
   --dart-define=USE_MOCK=false \
-  --dart-define=API_BASE_URL="${API_BASE_URL:-same-origin}"
+  --dart-define=API_BASE_URL="$API_BASE_URL"
 
 # base href relativo: sirve igual en la raiz de Vercel y detras del worker en /app_mesaayuda/.
 sed -i 's|<base href="/">|<base href="./">|' build/web/index.html
